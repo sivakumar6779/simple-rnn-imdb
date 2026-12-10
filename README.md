@@ -1,7 +1,7 @@
 IMDB Movie Review Sentiment Analysis
 A web application that uses a Simple Recurrent Neural Network (Simple RNN) to classify an IMDB movie review as positive or negative. Users enter a review in the Streamlit interface and receive a sentiment label along with the model's positive-class prediction score.
 Live Demo
-Streamlit app: [Add your deployed Streamlit URL here]
+Streamlit app:https://simple-rnn-imdb-i49t6gycvurccybeqea6qp.streamlit.app/
 GitHub Repository
 https://github.com/sivakumar6779/simple-rnn-im
 Features
