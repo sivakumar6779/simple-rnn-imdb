@@ -1,50 +1,86 @@
-# Step 1: Import Libraries and Load the Model
-import numpy as np
-import tensorflow as tf
-from tensorflow.keras.datasets import imdb
-from tensorflow.keras.preprocessing import sequence
-from tensorflow.keras.models import load_model
-
-# Load the IMDB dataset word index
-word_index = imdb.get_word_index()
-reverse_word_index = {value: key for key, value in word_index.items()}
-
-# Load the pre-trained model with ReLU activation
-model = load_model('simple_rnn_imdb.h5')
-
-# Step 2: Helper Functions
-# Function to decode reviews
-def decode_review(encoded_review):
-    return ' '.join([reverse_word_index.get(i - 3, '?') for i in encoded_review])
-
-# Function to preprocess user input
-def preprocess_text(text):
-    words = text.lower().split()
-    encoded_review = [word_index.get(word, 2) + 3 for word in words]
-    padded_review = sequence.pad_sequences([encoded_review], maxlen=500)
-    return padded_review
-
 
 import streamlit as st
-## streamlit app
-# Streamlit app
-st.title('IMDB Movie Review Sentiment Analysis')
-st.write('Enter a movie review to classify it as positive or negative.')
+import tensorflow as tf
 
-# User input
-user_input = st.text_area('Movie Review')
+from tensorflow.keras.datasets import imdb
+from tensorflow.keras.preprocessing import sequence
+from tensorflow.keras.preprocessing.text import text_to_word_sequence
+from tensorflow.keras.models import load_model as keras_load_model
 
-if st.button('Classify'):
+# IMDB preprocessing settings
+MAX_WORDS = 10000
+MAX_LENGTH = 500
 
-    preprocessed_input=preprocess_text(user_input)
+# Load model only once
+@st.cache_resource
+def get_model():
+    return keras_load_model(
+        "simple_rnn_imdb.h5",
+        compile=False
+    )
 
-    ## MAke prediction
-    prediction=model.predict(preprocessed_input)
-    sentiment='Positive' if prediction[0][0] > 0.5 else 'Negative'
+# Load vocabulary
+@st.cache_data
+def get_word_index():
+    return imdb.get_word_index()
 
-    # Display the result
-    st.write(f'Sentiment: {sentiment}')
-    st.write(f'Prediction Score: {prediction[0][0]}')
-else:
-    st.write('Please enter a movie review.')
+model = get_model()
+word_index = get_word_index()
+
+# Convert review text into model input
+def preprocess_text(text):
+    words = text_to_word_sequence(text)
+
+    # IMDB reserves 1 for start and 2 for unknown words
+    encoded_review = [1]
+
+    for word in words:
+        word_id = word_index.get(word)
+
+        if word_id is None or word_id + 3 >= MAX_WORDS:
+            encoded_review.append(2)
+        else:
+            encoded_review.append(word_id + 3)
+
+    padded_review = sequence.pad_sequences(
+        [encoded_review],
+        maxlen=MAX_LENGTH,
+        padding="pre",
+        truncating="pre"
+    )
+
+    return padded_review
+
+# Streamlit interface
+st.title("IMDB Movie Review Sentiment Analysis")
+
+st.write(
+    "Enter a movie review to classify it as positive or negative."
+)
+
+user_input = st.text_area(
+    "Enter your movie review:",
+    height=150
+)
+
+if st.button("Classify Sentiment"):
+
+    if not user_input.strip():
+        st.warning("Please enter a movie review.")
+    else:
+        processed_input = preprocess_text(user_input)
+
+        prediction = model.predict(
+            processed_input,
+            verbose=0
+        )
+
+        score = float(prediction[0][0])
+
+        if score >= 0.5:
+            st.success("Sentiment: Positive 😊")
+        else:
+            st.error("Sentiment: Negative 😞")
+
+        st.write(f"Positive probability: {score:.4f}")
 
